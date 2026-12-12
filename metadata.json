@@ -1,0 +1,6 @@
+{
+  "name": "DRAEVEN'S ENTERTAINMENT — THE WORLD BENEATH",
+  "description": "Portal dimensi resmi DRAEVEN'S ENTERTAINMENT, agensi fan-made K-pop RVN dengan konsep dunia misterius DRAEVEN.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,931 @@
+{
+  "entities": {
+    "FantasyIdentityEntry": {
+      "title": "FantasyIdentityEntry",
+      "description": "Globally unique 1-of-1 DRAEVEN fantasy identity record and official agency member role/status in The Chronicle.",
+      "type": "object",
+      "properties": {
+        "nameKey": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "Normalized unique slug key matching the document ID."
+        },
+        "callName": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "description": "Full crafted fantasy call-name (Given + House)."
+        },
+        "givenName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Dominion-crafted personal fantasy given name."
+        },
+        "houseName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Arcane lineage / house surname."
+        },
+        "nameMeaning": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180,
+          "description": "Etymological meaning of the fantasy name within DRAEVEN lore."
+        },
+        "citizenCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^DRV-[A-Z]{2}-[0-9]{4}$",
+          "description": "Official DRAEVEN citizen seal code."
+        },
+        "dominionSlug": {
+          "type": "string",
+          "enum": ["vareth", "eldraeth", "nythera", "the-hollow", "abyssara"],
+          "maxLength": 20,
+          "description": "Assigned Dominion slug."
+        },
+        "dominionName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "description": "Display name of the assigned Dominion."
+        },
+        "identityTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "description": "Crafted Dominion rank/title."
+        },
+        "resonanceElement": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "description": "Dominion resonance frequency."
+        },
+        "sectorCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^DR-[0-9]{3}\\.[0-9]{3}$",
+          "description": "Cartographic coordinate sector code."
+        },
+        "memberRole": {
+          "type": "string",
+          "enum": ["audition", "trainee", "idol", "staff", "petinggi"],
+          "maxLength": 16,
+          "description": "Official membership rank in DRAEVEN'S directory (admin-managed)."
+        },
+        "memberStatus": {
+          "type": "string",
+          "enum": ["audition", "active", "inactive"],
+          "maxLength": 16,
+          "description": "Active/audition/inactive membership visibility state (admin-managed)."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the identity owner."
+        },
+        "isPublicChronicle": {
+          "type": "boolean",
+          "description": "Whether this persona appears in the public Chronicle Member Directory."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "nameKey",
+        "callName",
+        "givenName",
+        "houseName",
+        "nameMeaning",
+        "citizenCode",
+        "dominionSlug",
+        "dominionName",
+        "identityTitle",
+        "resonanceElement",
+        "sectorCode",
+        "ownerId",
+        "isPublicChronicle",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TraineeProfile": {
+      "title": "TraineeProfile",
+      "description": "Private user account state syncing active fantasy identity, spirit bond, power, dragon, and RVN vocal archetype across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeNameKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]*$"
+        },
+        "callName": { "type": "string", "maxLength": 64 },
+        "givenName": { "type": "string", "maxLength": 32 },
+        "houseName": { "type": "string", "maxLength": 32 },
+        "nameMeaning": { "type": "string", "maxLength": 180 },
+        "citizenCode": { "type": "string", "maxLength": 24 },
+        "dominionSlug": {
+          "type": "string",
+          "enum": ["vareth", "eldraeth", "nythera", "the-hollow", "abyssara"],
+          "maxLength": 20
+        },
+        "dominionName": { "type": "string", "maxLength": 32 },
+        "dominionEpithet": { "type": "string", "maxLength": 48 },
+        "identityTitle": { "type": "string", "maxLength": 64 },
+        "resonanceElement": { "type": "string", "maxLength": 64 },
+        "sectorCode": { "type": "string", "maxLength": 24 },
+        "latString": { "type": "string", "maxLength": 24 },
+        "lonString": { "type": "string", "maxLength": 24 },
+        "coordX": { "type": "number" },
+        "coordY": { "type": "number" },
+        "nearestLandmark": { "type": "string", "maxLength": 64 },
+        "landmarkDistance": { "type": "string", "maxLength": 24 },
+        "spiritId": {
+          "type": "string",
+          "enum": ["fenrir", "phoenix", "qilin", "kitsune", "griffin", "leviathan"],
+          "maxLength": 20
+        },
+        "spiritBondLevel": { "type": "number" },
+        "powerId": {
+          "type": "string",
+          "enum": ["fire", "shadow", "frost", "storm", "chrono", "obsidian"],
+          "maxLength": 20
+        },
+        "dragonName": { "type": "string", "maxLength": 24 },
+        "dragonVariant": {
+          "type": "string",
+          "enum": ["emerald", "silver", "crimson"],
+          "maxLength": 20
+        },
+        "dragonLevel": { "type": "number" },
+        "vocalArchetype": { "type": "string", "maxLength": 64 },
+        "recommendedRole": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "createdAt", "updatedAt"]
+    },
+    "RvnVocalTake": {
+      "title": "RvnVocalTake",
+      "description": "Metadata-only RVN Vocal Resonance Studio analysis summary for a trainee take.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "takeLabel": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "vocalArchetype": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "recommendedRole": { "type": "string", "minLength": 3, "maxLength": 48 },
+        "dominionAffinity": {
+          "type": "string",
+          "enum": ["vareth", "eldraeth", "nythera", "the-hollow", "abyssara"],
+          "maxLength": 20
+        },
+        "medianPitchHz": { "type": "number" },
+        "stabilityScore": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "takeLabel",
+        "vocalArchetype",
+        "recommendedRole",
+        "dominionAffinity",
+        "medianPitchHz",
+        "stabilityScore",
+        "durationSec",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditionApplication": {
+      "title": "AuditionApplication",
+      "description": "In-web Trainee / Staff audition registration containing applicant PII (accessible strictly by applicant owner and agency admin).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "pathway": {
+          "type": "string",
+          "enum": ["trainee", "staff"],
+          "maxLength": 16
+        },
+        "applicantTrack": {
+          "type": "string",
+          "enum": ["trainee", "staff", "editor"],
+          "maxLength": 16
+        },
+        "divisionChoice": { "type": "string", "maxLength": 80 },
+        "bandlabRoomUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(https:\\/\\/.+)?$"
+        },
+        "realName": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "birthLine": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "contactHandle": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "faceClaim": { "type": "string", "maxLength": 64 },
+        "experienceNote": { "type": "string", "minLength": 4, "maxLength": 500 },
+        "vocalSampleNote": { "type": "string", "maxLength": 240 },
+        "socialFollowVerified": { "type": "boolean" },
+        "followerAccounts": { "type": "string", "maxLength": 160 },
+        "attachedNameKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]*$"
+        },
+        "attachedCallName": { "type": "string", "maxLength": 64 },
+        "attachedDominion": { "type": "string", "maxLength": 32 },
+        "vocalRoleSnapshot": { "type": "string", "maxLength": 96 },
+        "hasSubmittedSample": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewing", "accepted", "rejected", "inactive"],
+          "maxLength": 16
+        },
+        "assignedRole": {
+          "type": "string",
+          "enum": ["audition", "trainee", "idol", "staff", "petinggi"],
+          "maxLength": 16
+        },
+        "adminNote": { "type": "string", "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "applicantEmail",
+        "pathway",
+        "realName",
+        "birthLine",
+        "contactHandle",
+        "experienceNote",
+        "status",
+        "assignedRole",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official DRAEVEN'S ENTERTAINMENT public or pinned agency bulletin created and managed strictly by admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 8, "maxLength": 1200 },
+        "category": {
+          "type": "string",
+          "enum": ["audition", "schedule", "lore", "urgent"],
+          "maxLength": 20
+        },
+        "authorLabel": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400,
+          "pattern": "^(https:\\/\\/.+|publicblob:\\/\\/[a-zA-Z0-9_\\-]{4,128})?$"
+        },
+        "actionLabel": { "type": "string", "maxLength": 40 },
+        "actionUrl": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(\\/[a-zA-Z0-9\\-_\\/\\?=&]+|https:\\/\\/.+)?$"
+        },
+        "isPinned": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "body",
+        "category",
+        "authorLabel",
+        "isPinned",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized secondary Google account emails granted Mode Admin privileges by the primary agency owner.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "label", "addedBy", "createdAt"]
+    },
+    "RecruitmentSettings": {
+      "title": "RecruitmentSettings",
+      "description": "Admin-configurable post-registration DRAEVEN'S Base Group invite links and onboarding message visible strictly to registered applicants and admins.",
+      "type": "object",
+      "properties": {
+        "baseGroupUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(https:\\/\\/.+)?$"
+        },
+        "staffGroupUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(https:\\/\\/.+)?$"
+        },
+        "groupLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "groupNote": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["baseGroupUrl", "groupLabel", "groupNote", "updatedBy", "updatedAt"]
+    },
+    "AuditionSample": {
+      "title": "AuditionSample",
+      "description": "Trainee vocal/rap/performance and Staff/Editor visual/video/CCL/MVL portfolio samples linked to DRAEVEN auditionees and members (zero PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pathway": {
+          "type": "string",
+          "enum": ["trainee", "staff"],
+          "maxLength": 16
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "trainee-vocal",
+            "trainee-rap",
+            "trainee-performance",
+            "staff-editor-poster",
+            "staff-editor-cover",
+            "staff-editor-video",
+            "staff-editor-event",
+            "staff-editor-ccl",
+            "staff-editor-mvl",
+            "staff-editor-all",
+            "staff-other"
+          ],
+          "maxLength": 32
+        },
+        "uploaderName": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "attachedCallName": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "specialtyTag": { "type": "string", "maxLength": 64 },
+        "toolsUsed": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "mediaKind": {
+          "type": "string",
+          "enum": ["audio", "image", "video", "link"],
+          "maxLength": 16
+        },
+        "mediaUrl": {
+          "type": "string",
+          "maxLength": 320,
+          "pattern": "^(\\/api\\/samples\\/media\\/[a-zA-Z0-9._\\-]+|firestore:\\/\\/[a-zA-Z0-9._\\-]+|https:\\/\\/.+)?$"
+        },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "externalUrl": {
+          "type": "string",
+          "maxLength": 320,
+          "pattern": "^(https:\\/\\/.+)?$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["admin-only", "public-showcase"],
+          "maxLength": 24
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["pending", "featured", "reviewed", "archived"],
+          "maxLength": 16
+        },
+        "adminNote": { "type": "string", "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "pathway",
+        "category",
+        "uploaderName",
+        "title",
+        "mediaKind",
+        "visibility",
+        "reviewStatus",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditionSampleBlob": {
+      "title": "AuditionSampleBlob",
+      "description": "Cloud Firestore fallback media manifest for direct sample uploads on static hosting (zero PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "mediaKind": {
+          "type": "string",
+          "enum": ["audio", "image", "video"],
+          "maxLength": 16
+        },
+        "totalBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "mimeType", "mediaKind", "totalBytes", "chunkCount", "createdAt"]
+    },
+    "AuditionSampleBlobChunk": {
+      "title": "AuditionSampleBlobChunk",
+      "description": "Chunked base64 payload slice for AuditionSampleBlob.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataBase64": { "type": "string", "minLength": 1, "maxLength": 700000 }
+      },
+      "required": ["index", "ownerId", "dataBase64"]
+    },
+    "JudgeAccessSettings": {
+      "title": "JudgeAccessSettings",
+      "description": "Admin-managed secret access code and availability toggle for Mode Judges (Coach/Juri Trainee evaluation).",
+      "type": "object",
+      "properties": {
+        "isEnabled": { "type": "boolean" },
+        "judgeCode": { "type": "string", "minLength": 4, "maxLength": 48 },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedBy": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["isEnabled", "judgeCode", "note", "updatedBy", "updatedAt"]
+    },
+    "JudgeSession": {
+      "title": "JudgeSession",
+      "description": "Authenticated Coach/Judge access session validated strictly against Admin judgeCode in Firestore Rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "judgeEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "judgeName": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "submittedCode": { "type": "string", "minLength": 4, "maxLength": 48 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "judgeEmail", "judgeName", "submittedCode", "isActive", "createdAt", "updatedAt"]
+    },
+    "JudgeEvaluation": {
+      "title": "JudgeEvaluation",
+      "description": "Structured Coach/Judge score and feedback exclusively for Trainee applicants.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "applicantDivision": { "type": "string", "maxLength": 40 },
+        "judgeUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "judgeName": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "techniqueScore": { "type": "number" },
+        "rhythmPitchScore": { "type": "number" },
+        "expressionScore": { "type": "number" },
+        "averageScore": { "type": "number" },
+        "recommendation": {
+          "type": "string",
+          "enum": ["lolos", "pertimbangkan", "belum"],
+          "maxLength": 24
+        },
+        "feedbackNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "applicantOwnerId",
+        "applicantName",
+        "applicantDivision",
+        "judgeUid",
+        "judgeName",
+        "techniqueScore",
+        "rhythmPitchScore",
+        "expressionScore",
+        "averageScore",
+        "recommendation",
+        "feedbackNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicSiteConfig": {
+      "title": "PublicSiteConfig",
+      "description": "Publicly readable registration open/closed status per audition track and closed notice configured by admin (zero PII).",
+      "type": "object",
+      "properties": {
+        "isRegistrationOpen": { "type": "boolean" },
+        "isTraineeOpen": { "type": "boolean" },
+        "isStaffOpen": { "type": "boolean" },
+        "isEditorOpen": { "type": "boolean" },
+        "closedMessage": { "type": "string", "maxLength": 320 },
+        "updatedBy": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "isRegistrationOpen",
+        "isTraineeOpen",
+        "isStaffOpen",
+        "isEditorOpen",
+        "closedMessage",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "MemberAccessSettings": {
+      "title": "MemberAccessSettings",
+      "description": "Admin-managed secret member access code and rotation version for Editing App & Identity Card (IDC) features.",
+      "type": "object",
+      "properties": {
+        "isEnabled": { "type": "boolean" },
+        "memberCode": { "type": "string", "minLength": 4, "maxLength": 48 },
+        "codeVersion": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedBy": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["isEnabled", "memberCode", "codeVersion", "note", "updatedBy", "updatedAt"]
+    },
+    "MemberGateMeta": {
+      "title": "MemberGateMeta",
+      "description": "Publicly readable non-secret gate availability and codeVersion indicator for member-only features (zero PII, zero secret code).",
+      "type": "object",
+      "properties": {
+        "isEnabled": { "type": "boolean" },
+        "codeVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["isEnabled", "codeVersion", "updatedAt"]
+    },
+    "MemberSession": {
+      "title": "MemberSession",
+      "description": "Verified member access session validated strictly against Admin memberCode and codeVersion in Firestore Rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "memberName": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "submittedCode": { "type": "string", "minLength": 4, "maxLength": 48 },
+        "codeVersion": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "memberEmail", "memberName", "submittedCode", "codeVersion", "isActive", "createdAt", "updatedAt"]
+    },
+    "PublicMediaBlob": {
+      "title": "PublicMediaBlob",
+      "description": "Admin-uploaded compressed image payload stored in Firestore for public announcements and unit profiles (zero PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "dataBase64": { "type": "string", "minLength": 10, "maxLength": 720000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "mimeType", "dataBase64", "createdAt"]
+    },
+    "BlacklistedUser": {
+      "title": "BlacklistedUser",
+      "description": "Blocked UID or normalized email records prevented from creating or editing audition registrations.",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 },
+        "realName": { "type": "string", "maxLength": 64 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "blacklistedBy": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetId", "ownerId", "email", "realName", "reason", "blacklistedBy", "createdAt"]
+    },
+    "UnitProfile": {
+      "title": "UnitProfile",
+      "description": "Public DRAEVEN'S ENTERTAINMENT group/unit profile managed by agency admin (zero PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "musicConcept": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "activityStatus": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "dominionSlug": { "type": "string", "maxLength": 20 },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 400,
+          "pattern": "^(https:\\/\\/.+|publicblob:\\/\\/[a-zA-Z0-9_\\-]{4,128})?$"
+        },
+        "membersText": { "type": "string", "maxLength": 800 },
+        "historyText": { "type": "string", "maxLength": 1000 },
+        "socialUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(https:\\/\\/.+)?$"
+        },
+        "secondarySocialUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(https:\\/\\/.+)?$"
+        },
+        "createdBy": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "musicConcept",
+        "activityStatus",
+        "membersText",
+        "historyText",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OfficialMemberEntry": {
+      "title": "OfficialMemberEntry",
+      "description": "Admin-only official Data Book (Buku Data Anggota Tetap) for Idol, Petinggi, Staff Tetap, and Trainee.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "realName": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "callName": { "type": "string", "maxLength": 64 },
+        "faceClaim": { "type": "string", "maxLength": 64 },
+        "birthLine": { "type": "string", "maxLength": 16 },
+        "contactHandle": { "type": "string", "maxLength": 64 },
+        "applicantEmail": { "type": "string", "maxLength": 120 },
+        "roleGroup": {
+          "type": "string",
+          "enum": ["idol", "petinggi", "staff", "trainee"],
+          "maxLength": 16
+        },
+        "divisionOrPosition": { "type": "string", "maxLength": 80 },
+        "unitName": { "type": "string", "maxLength": 80 },
+        "genText": { "type": "string", "maxLength": 24 },
+        "attachedNameKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]*$"
+        },
+        "notes": { "type": "string", "maxLength": 320 },
+        "joinedAtLabel": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "realName",
+        "callName",
+        "faceClaim",
+        "birthLine",
+        "contactHandle",
+        "applicantEmail",
+        "roleGroup",
+        "divisionOrPosition",
+        "unitName",
+        "genText",
+        "attachedNameKey",
+        "notes",
+        "joinedAtLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/fantasyRegistry/{nameKey}": {
+      "schema": { "$ref": "#/entities/FantasyIdentityEntry" },
+      "description": "Global unique fantasy name registry & official DRAEVEN member directory (zero PII)."
+    },
+    "/traineeProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/TraineeProfile" },
+      "description": "Private user cross-device profile linking auth UID to active unique fantasy identity and 5-pillar game progress."
+    },
+    "/rvnAuditionTakes/{takeId}": {
+      "schema": { "$ref": "#/entities/RvnVocalTake" },
+      "description": "Saved RVN vocal resonance analysis logs scoped strictly to the authenticated owner."
+    },
+    "/auditionApplications/{userId}": {
+      "schema": { "$ref": "#/entities/AuditionApplication" },
+      "description": "In-web audition registration & live selection status scoped to applicant owner, admin, and active judges (Trainees only)."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Official agency announcements & bulletins managed exclusively by verified agency admin."
+    },
+    "/adminUsers/{adminEmail}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Secondary admin email allowlist managed strictly by the primary owner (ekagantengarya@gmail.com)."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/RecruitmentSettings" },
+      "description": "Admin-managed agency settings (public registration status, recruitment group invite links, and secret Judge access configuration)."
+    },
+    "/auditionSamples/{sampleId}": {
+      "schema": { "$ref": "#/entities/AuditionSample" },
+      "description": "Trainee vocal/rap samples and Editor design/video showcase works (zero PII)."
+    },
+    "/auditionSampleBlobs/{blobId}": {
+      "schema": { "$ref": "#/entities/AuditionSampleBlob" },
+      "description": "Metadata manifest for sample media stored directly in Firestore."
+    },
+    "/auditionSampleBlobs/{blobId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AuditionSampleBlobChunk" },
+      "description": "Base64 chunks for Firestore-hosted sample media."
+    },
+    "/judgeSessions/{userId}": {
+      "schema": { "$ref": "#/entities/JudgeSession" },
+      "description": "Coach/Judge active evaluation sessions verified via Admin secret judgeCode."
+    },
+    "/judgeEvaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/JudgeEvaluation" },
+      "description": "Trainee-only evaluation scores & notes written by active Judges and reviewed by Admin."
+    },
+    "/blacklistedUsers/{targetId}": {
+      "schema": { "$ref": "#/entities/BlacklistedUser" },
+      "description": "Admin-managed blacklist preventing blocked UIDs/emails from submitting or editing audition applications."
+    },
+    "/unitProfiles/{unitId}": {
+      "schema": { "$ref": "#/entities/UnitProfile" },
+      "description": "Publicly readable DRAEVEN group/unit profiles managed strictly by agency admin (zero PII)."
+    },
+    "/officialDataBook/{memberId}": {
+      "schema": { "$ref": "#/entities/OfficialMemberEntry" },
+      "description": "Admin-only official permanent Data Book for Idol, Petinggi, Staff Tetap, and Trainee."
+    },
+    "/memberSessions/{userId}": {
+      "schema": { "$ref": "#/entities/MemberSession" },
+      "description": "Verified DRAEVEN member access sessions for Editing App and Identity Card (IDC)."
+    },
+    "/publicMediaBlobs/{mediaId}": {
+      "schema": { "$ref": "#/entities/PublicMediaBlob" },
+      "description": "Admin-uploaded compressed images referenced by publicblob:// URLs in announcements and unit profiles."
+    }
+  }
+}

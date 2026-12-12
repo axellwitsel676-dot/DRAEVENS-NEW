@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #0C1110;
+  --color-surface: #141C19;
+  --color-surface-soft: #101714;
+  --color-forest: #152D23;
+  --color-emerald-gate: #1D6B48;
+  --color-emerald-glow: #248057;
+  --color-emerald-soft: #5CD69C;
+  --color-silver: #C0CCC6;
+  --color-mist: #F1F5F3;
+  --color-muted: #8A9991;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --app-bg: #0C1110;
+    --app-card: #141C19;
+    --app-well: #0F1613;
+    --app-border: rgba(232, 239, 235, 0.1);
+    --app-accent: #1D6B48;
+    --app-accent-soft: #5CD69C;
+  }
+
+  html {
+    background-color: #0C1110;
+    color: #F1F5F3;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: #0C1110;
+    color: #F1F5F3;
+    overflow-x: hidden;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: rgba(29, 107, 72, 0.65);
+    color: #F1F5F3;
+  }
+}
+
+@keyframes mistDrift {
+  0% {
+    transform: translate3d(-3%, 0, 0) scale(1);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translate3d(3%, -1.5%, 0) scale(1.04);
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(-3%, 0, 0) scale(1);
+    opacity: 0.2;
+  }
+}
+
+@keyframes particleFloat {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  75% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translate3d(12px, -48px, 0);
+    opacity: 0;
+  }
+}
+
+.animate-mist-slow {
+  animation: mistDrift 22s ease-in-out infinite;
+}
+
+.animate-mist-reverse {
+  animation: mistDrift 28s ease-in-out infinite reverse;
+}
+
+.animate-particle {
+  animation: particleFloat 12s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-mist-slow,
+  .animate-mist-reverse,
+  .animate-particle {
+    animation: none !important;
+    opacity: 0.2;
+  }
+}
+
+/* Editorial drop cap */
+.editorial-dropcap::first-letter {
+  font-family: var(--font-serif);
+  font-size: 3.35rem;
+  line-height: 0.85;
+  float: left;
+  margin-right: 0.75rem;
+  margin-top: 0.25rem;
+  color: #F1F5F3;
+  font-weight: 500;
+}

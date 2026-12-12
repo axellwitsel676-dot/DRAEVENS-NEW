@@ -1,0 +1,850 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidEmailId(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 120 &&
+        email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'ekagantengarya@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerifiedUser() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.token.email.lower()))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isActiveJudge() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/siteSettings/judgeAccess) &&
+        get(/databases/$(database)/documents/siteSettings/judgeAccess).data.isEnabled == true &&
+        exists(/databases/$(database)/documents/judgeSessions/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/judgeSessions/$(request.auth.uid)).data.isActive == true &&
+        get(/databases/$(database)/documents/judgeSessions/$(request.auth.uid)).data.submittedCode ==
+          get(/databases/$(database)/documents/siteSettings/judgeAccess).data.judgeCode;
+    }
+
+    function isValidFantasySlug(slug) {
+      return slug is string && slug.size() >= 4 && slug.size() <= 64 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidDominionSlug(slug) {
+      return slug is string && slug.size() <= 20 && slug in ['vareth', 'eldraeth', 'nythera', 'the-hollow', 'abyssara'];
+    }
+
+    function isValidCitizenCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 24 && code.matches('^DRV-[A-Z]{2}-[0-9]{4}$');
+    }
+
+    function isValidSectorCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 24 && code.matches('^DR-[0-9]{3}\\.[0-9]{3}$');
+    }
+
+    function isValidMemberRole(role) {
+      return role is string && role.size() <= 16 && role in ['audition', 'trainee', 'idol', 'staff', 'petinggi'];
+    }
+
+    function isValidMemberStatus(status) {
+      return status is string && status.size() <= 16 && status in ['audition', 'active', 'inactive'];
+    }
+
+    function isValidApplicationStatus(status) {
+      return status is string && status.size() <= 16 && status in ['pending', 'reviewing', 'accepted', 'rejected', 'inactive'];
+    }
+
+    // 3. Entity Validation Blueprints (verbatim synced with firebase-blueprint.json)
+    function isValidFantasyIdentityEntry(data, pathNameKey) {
+      return data.keys().hasAll([
+        'nameKey', 'callName', 'givenName', 'houseName', 'nameMeaning',
+        'citizenCode', 'dominionSlug', 'dominionName', 'identityTitle',
+        'resonanceElement', 'sectorCode', 'ownerId', 'isPublicChronicle',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'nameKey', 'callName', 'givenName', 'houseName', 'nameMeaning',
+        'citizenCode', 'dominionSlug', 'dominionName', 'identityTitle',
+        'resonanceElement', 'sectorCode', 'memberRole', 'memberStatus',
+        'ownerId', 'isPublicChronicle', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidFantasySlug(data.nameKey) &&
+      data.nameKey == pathNameKey &&
+      data.callName is string && data.callName.size() >= 4 && data.callName.size() <= 64 &&
+      data.givenName is string && data.givenName.size() >= 2 && data.givenName.size() <= 32 &&
+      data.houseName is string && data.houseName.size() >= 2 && data.houseName.size() <= 32 &&
+      data.nameMeaning is string && data.nameMeaning.size() >= 4 && data.nameMeaning.size() <= 180 &&
+      isValidCitizenCode(data.citizenCode) &&
+      isValidDominionSlug(data.dominionSlug) &&
+      data.dominionName is string && data.dominionName.size() >= 3 && data.dominionName.size() <= 32 &&
+      data.identityTitle is string && data.identityTitle.size() >= 3 && data.identityTitle.size() <= 64 &&
+      data.resonanceElement is string && data.resonanceElement.size() >= 3 && data.resonanceElement.size() <= 64 &&
+      isValidSectorCode(data.sectorCode) &&
+      (!('memberRole' in data) || isValidMemberRole(data.memberRole)) &&
+      (!('memberStatus' in data) || isValidMemberStatus(data.memberStatus)) &&
+      isValidId(data.ownerId) &&
+      data.isPublicChronicle is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTraineeProfile(data, pathUserId) {
+      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'ownerId', 'activeNameKey', 'callName', 'givenName', 'houseName', 'nameMeaning',
+        'citizenCode', 'dominionSlug', 'dominionName', 'dominionEpithet',
+        'identityTitle', 'resonanceElement', 'sectorCode', 'latString', 'lonString',
+        'coordX', 'coordY', 'nearestLandmark', 'landmarkDistance',
+        'spiritId', 'spiritBondLevel', 'powerId', 'dragonName', 'dragonVariant',
+        'dragonLevel', 'vocalArchetype', 'recommendedRole', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == pathUserId &&
+      data.ownerId == request.auth.uid &&
+      (!('activeNameKey' in data) || (data.activeNameKey is string && data.activeNameKey.size() <= 64 && data.activeNameKey.matches('^[a-z0-9\\-]*$'))) &&
+      (!('callName' in data) || (data.callName is string && data.callName.size() <= 64)) &&
+      (!('givenName' in data) || (data.givenName is string && data.givenName.size() <= 32)) &&
+      (!('houseName' in data) || (data.houseName is string && data.houseName.size() <= 32)) &&
+      (!('nameMeaning' in data) || (data.nameMeaning is string && data.nameMeaning.size() <= 180)) &&
+      (!('citizenCode' in data) || (data.citizenCode is string && data.citizenCode.size() <= 24)) &&
+      (!('dominionSlug' in data) || isValidDominionSlug(data.dominionSlug)) &&
+      (!('dominionName' in data) || (data.dominionName is string && data.dominionName.size() <= 32)) &&
+      (!('dominionEpithet' in data) || (data.dominionEpithet is string && data.dominionEpithet.size() <= 48)) &&
+      (!('identityTitle' in data) || (data.identityTitle is string && data.identityTitle.size() <= 64)) &&
+      (!('resonanceElement' in data) || (data.resonanceElement is string && data.resonanceElement.size() <= 64)) &&
+      (!('sectorCode' in data) || (data.sectorCode is string && data.sectorCode.size() <= 24)) &&
+      (!('latString' in data) || (data.latString is string && data.latString.size() <= 24)) &&
+      (!('lonString' in data) || (data.lonString is string && data.lonString.size() <= 24)) &&
+      (!('coordX' in data) || (data.coordX is number && data.coordX >= 0 && data.coordX <= 1000)) &&
+      (!('coordY' in data) || (data.coordY is number && data.coordY >= 0 && data.coordY <= 640)) &&
+      (!('nearestLandmark' in data) || (data.nearestLandmark is string && data.nearestLandmark.size() <= 64)) &&
+      (!('landmarkDistance' in data) || (data.landmarkDistance is string && data.landmarkDistance.size() <= 24)) &&
+      (!('spiritId' in data) || (data.spiritId is string && data.spiritId in ['fenrir', 'phoenix', 'qilin', 'kitsune', 'griffin', 'leviathan'])) &&
+      (!('spiritBondLevel' in data) || (data.spiritBondLevel is number && data.spiritBondLevel >= 1 && data.spiritBondLevel <= 999)) &&
+      (!('powerId' in data) || (data.powerId is string && data.powerId in ['fire', 'shadow', 'frost', 'storm', 'chrono', 'obsidian'])) &&
+      (!('dragonName' in data) || (data.dragonName is string && data.dragonName.size() <= 24)) &&
+      (!('dragonVariant' in data) || (data.dragonVariant is string && data.dragonVariant in ['emerald', 'silver', 'crimson'])) &&
+      (!('dragonLevel' in data) || (data.dragonLevel is number && data.dragonLevel >= 1 && data.dragonLevel <= 999)) &&
+      (!('vocalArchetype' in data) || (data.vocalArchetype is string && data.vocalArchetype.size() <= 64)) &&
+      (!('recommendedRole' in data) || (data.recommendedRole is string && data.recommendedRole.size() <= 48)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRvnVocalTake(data) {
+      return data.keys().hasAll([
+        'ownerId', 'takeLabel', 'vocalArchetype', 'recommendedRole',
+        'dominionAffinity', 'medianPitchHz', 'stabilityScore', 'durationSec',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'takeLabel', 'vocalArchetype', 'recommendedRole',
+        'dominionAffinity', 'medianPitchHz', 'stabilityScore', 'durationSec',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.takeLabel is string && data.takeLabel.size() >= 2 && data.takeLabel.size() <= 64 &&
+      data.vocalArchetype is string && data.vocalArchetype.size() >= 3 && data.vocalArchetype.size() <= 64 &&
+      data.recommendedRole is string && data.recommendedRole.size() >= 3 && data.recommendedRole.size() <= 48 &&
+      isValidDominionSlug(data.dominionAffinity) &&
+      data.medianPitchHz is number && data.medianPitchHz >= 50 && data.medianPitchHz <= 1200 &&
+      data.stabilityScore is number && data.stabilityScore >= 0 && data.stabilityScore <= 100 &&
+      data.durationSec is number && data.durationSec >= 0.5 && data.durationSec <= 600 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuditionApplication(data, pathUserId) {
+      return data.keys().hasAll([
+        'ownerId', 'applicantEmail', 'pathway', 'realName', 'birthLine',
+        'contactHandle', 'experienceNote', 'status', 'assignedRole',
+        'adminNote', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'applicantEmail', 'pathway', 'applicantTrack', 'divisionChoice', 'bandlabRoomUrl',
+        'realName', 'birthLine', 'contactHandle', 'faceClaim', 'experienceNote', 'vocalSampleNote',
+        'socialFollowVerified', 'followerAccounts',
+        'attachedNameKey', 'attachedCallName', 'attachedDominion',
+        'vocalRoleSnapshot', 'status', 'assignedRole', 'adminNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == pathUserId &&
+      data.applicantEmail is string && data.applicantEmail.size() >= 3 && data.applicantEmail.size() <= 120 &&
+      data.pathway is string && data.pathway in ['trainee', 'staff'] &&
+      (!('applicantTrack' in data) || (data.applicantTrack is string && data.applicantTrack in ['trainee', 'staff', 'editor'])) &&
+      (!('divisionChoice' in data) || (data.divisionChoice is string && data.divisionChoice.size() <= 80)) &&
+      (!('bandlabRoomUrl' in data) || (data.bandlabRoomUrl is string && data.bandlabRoomUrl.size() <= 300 && (data.bandlabRoomUrl == '' || data.bandlabRoomUrl.matches('^https:\\/\\/.+$')))) &&
+      data.realName is string && data.realName.size() >= 2 && data.realName.size() <= 64 &&
+      data.birthLine is string && data.birthLine.size() >= 2 && data.birthLine.size() <= 16 &&
+      data.contactHandle is string && data.contactHandle.size() >= 4 && data.contactHandle.size() <= 64 &&
+      (!('faceClaim' in data) || (data.faceClaim is string && data.faceClaim.size() <= 64)) &&
+      data.experienceNote is string && data.experienceNote.size() >= 4 && data.experienceNote.size() <= 500 &&
+      (!('vocalSampleNote' in data) || (data.vocalSampleNote is string && data.vocalSampleNote.size() <= 240)) &&
+      (!('socialFollowVerified' in data) || data.socialFollowVerified is bool) &&
+      (!('followerAccounts' in data) || (data.followerAccounts is string && data.followerAccounts.size() <= 160)) &&
+      (!('attachedNameKey' in data) || (data.attachedNameKey is string && data.attachedNameKey.size() <= 64 && data.attachedNameKey.matches('^[a-z0-9\\-]*$'))) &&
+      (!('attachedCallName' in data) || (data.attachedCallName is string && data.attachedCallName.size() <= 64)) &&
+      (!('attachedDominion' in data) || (data.attachedDominion is string && data.attachedDominion.size() <= 32)) &&
+      (!('vocalRoleSnapshot' in data) || (data.vocalRoleSnapshot is string && data.vocalRoleSnapshot.size() <= 96)) &&
+      isValidApplicationStatus(data.status) &&
+      isValidMemberRole(data.assignedRole) &&
+      data.adminNote is string && data.adminNote.size() <= 320 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data, pathAnnouncementId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'title', 'body', 'category', 'authorLabel',
+        'isPinned', 'isPublished', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerId', 'title', 'body', 'category', 'authorLabel',
+        'actionLabel', 'actionUrl', 'isPinned', 'isPublished', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == pathAnnouncementId &&
+      isValidId(data.ownerId) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+      data.body is string && data.body.size() >= 8 && data.body.size() <= 1200 &&
+      data.category is string && data.category.size() <= 20 && data.category in ['audition', 'schedule', 'lore', 'urgent'] &&
+      data.authorLabel is string && data.authorLabel.size() >= 2 && data.authorLabel.size() <= 48 &&
+      (!('actionLabel' in data) || (data.actionLabel is string && data.actionLabel.size() <= 40)) &&
+      (!('actionUrl' in data) || (data.actionUrl is string && data.actionUrl.size() <= 200 && (data.actionUrl == '' || data.actionUrl.matches('^(\\/[a-zA-Z0-9\\-_\\/\\?=&]+|https:\\/\\/.+)$')))) &&
+      data.isPinned is bool &&
+      data.isPublished is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, pathEmail) {
+      return data.keys().hasAll(['email', 'label', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'label', 'addedBy', 'createdAt']) &&
+        isValidEmailId(data.email) &&
+        data.email == pathEmail &&
+        data.label is string && data.label.size() >= 2 && data.label.size() <= 48 &&
+        data.addedBy is string && data.addedBy.size() >= 5 && data.addedBy.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRecruitmentSettings(data, pathSettingId) {
+      return pathSettingId == 'recruitment' &&
+        data.keys().hasAll(['baseGroupUrl', 'groupLabel', 'groupNote', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['baseGroupUrl', 'staffGroupUrl', 'groupLabel', 'groupNote', 'updatedBy', 'updatedAt']) &&
+        data.baseGroupUrl is string && data.baseGroupUrl.size() <= 300 && (data.baseGroupUrl == '' || data.baseGroupUrl.matches('^https:\\/\\/.+$')) &&
+        (!('staffGroupUrl' in data) || (data.staffGroupUrl is string && data.staffGroupUrl.size() <= 300 && (data.staffGroupUrl == '' || data.staffGroupUrl.matches('^https:\\/\\/.+$')))) &&
+        data.groupLabel is string && data.groupLabel.size() >= 2 && data.groupLabel.size() <= 80 &&
+        data.groupNote is string && data.groupNote.size() <= 320 &&
+        data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditionSample(data, pathSampleId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'pathway', 'category', 'uploaderName',
+        'title', 'mediaKind', 'visibility', 'reviewStatus', 'adminNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerId', 'pathway', 'category', 'uploaderName',
+        'attachedCallName', 'title', 'specialtyTag', 'toolsUsed',
+        'description', 'mediaKind', 'mediaUrl', 'mimeType', 'externalUrl',
+        'visibility', 'reviewStatus', 'adminNote', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == pathSampleId &&
+      isValidId(data.ownerId) &&
+      data.pathway is string && data.pathway in ['trainee', 'staff'] &&
+      data.category is string && data.category.size() <= 32 && data.category in [
+        'trainee-vocal', 'trainee-rap', 'trainee-performance',
+        'staff-editor-poster', 'staff-editor-cover', 'staff-editor-video',
+        'staff-editor-event', 'staff-editor-ccl', 'staff-editor-mvl',
+        'staff-editor-all', 'staff-other'
+      ] &&
+      data.uploaderName is string && data.uploaderName.size() >= 2 && data.uploaderName.size() <= 64 &&
+      (!('attachedCallName' in data) || (data.attachedCallName is string && data.attachedCallName.size() <= 64)) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+      (!('specialtyTag' in data) || (data.specialtyTag is string && data.specialtyTag.size() <= 64)) &&
+      (!('toolsUsed' in data) || (data.toolsUsed is string && data.toolsUsed.size() <= 120)) &&
+      (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+      data.mediaKind is string && data.mediaKind in ['audio', 'image', 'video', 'link'] &&
+      (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 320 && (data.mediaUrl == '' || data.mediaUrl.matches('^(\\/api\\/samples\\/media\\/[a-zA-Z0-9._\\-]+|firestore:\\/\\/[a-zA-Z0-9._\\-]+|https:\\/\\/.+)$')))) &&
+      (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 64)) &&
+      (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 320 && (data.externalUrl == '' || data.externalUrl.matches('^https:\\/\\/.+$')))) &&
+      (('mediaUrl' in data && data.mediaUrl != '') || ('externalUrl' in data && data.externalUrl != '')) &&
+      data.visibility is string && data.visibility in ['admin-only', 'public-showcase'] &&
+      data.reviewStatus is string && data.reviewStatus in ['pending', 'featured', 'reviewed', 'archived'] &&
+      data.adminNote is string && data.adminNote.size() <= 320 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuditionSampleBlob(data, pathBlobId) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'mimeType', 'mediaKind', 'totalBytes', 'chunkCount', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'ownerId', 'mimeType', 'mediaKind', 'totalBytes', 'chunkCount', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == pathBlobId &&
+      isValidId(data.ownerId) &&
+      data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 64 &&
+      data.mediaKind is string && data.mediaKind in ['audio', 'image', 'video'] &&
+      data.totalBytes is number && data.totalBytes >= 1 && data.totalBytes <= 8000000 &&
+      data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 20 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAuditionSampleBlobChunk(data) {
+      return data.keys().hasAll(['index', 'ownerId', 'dataBase64']) &&
+        data.keys().hasOnly(['index', 'ownerId', 'dataBase64']) &&
+        data.index is number && data.index >= 0 && data.index <= 19 &&
+        isValidId(data.ownerId) &&
+        data.dataBase64 is string && data.dataBase64.size() >= 1 && data.dataBase64.size() <= 700000;
+    }
+
+    function isValidJudgeAccessSettings(data, pathSettingId) {
+      return pathSettingId == 'judgeAccess' &&
+        data.keys().hasAll(['isEnabled', 'judgeCode', 'note', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['isEnabled', 'judgeCode', 'note', 'updatedBy', 'updatedAt']) &&
+        data.isEnabled is bool &&
+        data.judgeCode is string && data.judgeCode.size() >= 4 && data.judgeCode.size() <= 48 &&
+        data.note is string && data.note.size() <= 200 &&
+        data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJudgeSession(data, pathUserId) {
+      return data.keys().hasAll([
+        'ownerId', 'judgeEmail', 'judgeName', 'submittedCode', 'isActive', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'judgeEmail', 'judgeName', 'submittedCode', 'isActive', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == pathUserId &&
+      data.judgeEmail is string && data.judgeEmail.size() >= 3 && data.judgeEmail.size() <= 120 &&
+      data.judgeName is string && data.judgeName.size() >= 2 && data.judgeName.size() <= 48 &&
+      data.submittedCode is string && data.submittedCode.size() >= 4 && data.submittedCode.size() <= 48 &&
+      data.isActive is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidJudgeEvaluation(data, pathEvalId) {
+      return data.keys().hasAll([
+        'id', 'applicantOwnerId', 'applicantName', 'applicantDivision',
+        'judgeUid', 'judgeName', 'techniqueScore', 'rhythmPitchScore',
+        'expressionScore', 'averageScore', 'recommendation', 'feedbackNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'applicantOwnerId', 'applicantName', 'applicantDivision',
+        'judgeUid', 'judgeName', 'techniqueScore', 'rhythmPitchScore',
+        'expressionScore', 'averageScore', 'recommendation', 'feedbackNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == pathEvalId &&
+      isValidId(data.applicantOwnerId) &&
+      isValidId(data.judgeUid) &&
+      data.id == data.applicantOwnerId + '__' + data.judgeUid &&
+      data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 64 &&
+      data.applicantDivision is string && data.applicantDivision.size() <= 40 &&
+      data.judgeName is string && data.judgeName.size() >= 2 && data.judgeName.size() <= 48 &&
+      data.techniqueScore is number && data.techniqueScore >= 1 && data.techniqueScore <= 100 &&
+      data.rhythmPitchScore is number && data.rhythmPitchScore >= 1 && data.rhythmPitchScore <= 100 &&
+      data.expressionScore is number && data.expressionScore >= 1 && data.expressionScore <= 100 &&
+      data.averageScore is number && data.averageScore >= 1 && data.averageScore <= 100 &&
+      data.recommendation is string && data.recommendation in ['lolos', 'pertimbangkan', 'belum'] &&
+      data.feedbackNote is string && data.feedbackNote.size() <= 500 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /fantasyRegistry/{nameKey} {
+      // Allow single-doc existence / Chronicle check (zero PII stored here)
+      allow get: if isValidFantasySlug(nameKey) && (
+        resource == null ||
+        existing().isPublicChronicle == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+
+      // Secure List Query: explicitly evaluates resource.data
+      allow list: if existing().isPublicChronicle == true ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin();
+
+      // Atomic unique claim: regular users can only claim initial audition tier
+      allow create: if isVerifiedUser() &&
+        isValidFantasySlug(nameKey) &&
+        isValidFantasyIdentityEntry(incoming(), nameKey) &&
+        incoming().ownerId == request.auth.uid &&
+        (
+          isAdmin() ||
+          (
+            (!('memberRole' in incoming()) || incoming().memberRole == 'audition') &&
+            (!('memberStatus' in incoming()) || incoming().memberStatus == 'audition')
+          )
+        ) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      // Action-based update: owner toggles Chronicle visibility; admin manages official roles & active/inactive status
+      allow update: if isVerifiedUser() &&
+        isValidFantasySlug(nameKey) &&
+        isValidFantasyIdentityEntry(incoming(), nameKey) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberRole', 'memberStatus', 'isPublicChronicle', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isPublicChronicle', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidFantasySlug(nameKey) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /traineeProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidTraineeProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidTraineeProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'activeNameKey', 'callName', 'givenName', 'houseName', 'nameMeaning',
+          'citizenCode', 'dominionSlug', 'dominionName', 'dominionEpithet',
+          'identityTitle', 'resonanceElement', 'sectorCode', 'latString', 'lonString',
+          'coordX', 'coordY', 'nearestLandmark', 'landmarkDistance',
+          'spiritId', 'spiritBondLevel', 'powerId', 'dragonName', 'dragonVariant',
+          'dragonLevel', 'vocalArchetype', 'recommendedRole', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && (
+        request.auth.uid == userId || isAdmin()
+      );
+    }
+
+    match /rvnAuditionTakes/{takeId} {
+      allow get: if isSignedIn() && isValidId(takeId) && (
+        resource == null || existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(takeId) &&
+        isValidRvnVocalTake(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(takeId) &&
+        existing().ownerId == request.auth.uid &&
+        isValidRvnVocalTake(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['takeLabel', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(takeId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    match /auditionApplications/{userId} {
+      // Strict PII & Role Isolation: applicant owner, agency admin, or active judge (Trainee pathway only)
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        isAdmin() ||
+        (isActiveJudge() && existing().pathway == 'trainee')
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        isAdmin() ||
+        (isActiveJudge() && existing().pathway == 'trainee')
+      );
+      // Applicant can submit with verified social follow, division choice, Trainee BandLab Room, and mandatory sample for Trainee & Editor (Staff interviews in group)
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidAuditionApplication(incoming(), userId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().socialFollowVerified == true &&
+        ('followerAccounts' in incoming()) &&
+        incoming().followerAccounts.size() >= 2 &&
+        ('divisionChoice' in incoming()) &&
+        incoming().divisionChoice.size() >= 2 &&
+        (
+          (incoming().applicantTrack == 'staff') ||
+          (
+            ('vocalSampleNote' in incoming()) &&
+            incoming().vocalSampleNote.size() >= 3 &&
+            (
+              incoming().applicantTrack != 'trainee' ||
+              (('bandlabRoomUrl' in incoming()) && incoming().bandlabRoomUrl.size() >= 10)
+            )
+          )
+        ) &&
+        incoming().status == 'pending' &&
+        incoming().assignedRole == 'audition' &&
+        incoming().adminNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      // Tiered updates: admin reviews/accepts/rejects/deactivates; applicant may edit pending or resubmit rejected
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidAuditionApplication(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'assignedRole', 'adminNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status in ['pending', 'rejected'] &&
+            incoming().status == 'pending' &&
+            incoming().assignedRole == existing().assignedRole &&
+            incoming().adminNote == existing().adminNote &&
+            incoming().socialFollowVerified == true &&
+            ('followerAccounts' in incoming()) &&
+            incoming().followerAccounts.size() >= 2 &&
+            ('divisionChoice' in incoming()) &&
+            incoming().divisionChoice.size() >= 2 &&
+            (
+              (incoming().applicantTrack == 'staff') ||
+              (
+                ('vocalSampleNote' in incoming()) &&
+                incoming().vocalSampleNote.size() >= 3 &&
+                (
+                  incoming().applicantTrack != 'trainee' ||
+                  (('bandlabRoomUrl' in incoming()) && incoming().bandlabRoomUrl.size() >= 10)
+                )
+              )
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'applicantEmail', 'pathway', 'applicantTrack', 'divisionChoice', 'bandlabRoomUrl',
+              'realName', 'birthLine', 'contactHandle', 'faceClaim', 'experienceNote', 'vocalSampleNote',
+              'socialFollowVerified', 'followerAccounts',
+              'attachedNameKey', 'attachedCallName', 'attachedDominion',
+              'vocalRoleSnapshot', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (
+        request.auth.uid == userId || isAdmin()
+      );
+    }
+
+    match /announcements/{announcementId} {
+      // Public visitors read only published announcements; admin reads all (including drafts)
+      allow get: if isValidId(announcementId) && (
+        resource == null ||
+        existing().isPublished == true ||
+        isAdmin()
+      );
+
+      allow list: if existing().isPublished == true || isAdmin();
+
+      // Strictly admin-only create, edit, pin, publish/hide, and delete
+      allow create: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming(), announcementId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming(), announcementId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'body', 'category', 'authorLabel',
+          'actionLabel', 'actionUrl', 'isPinned', 'isPublished', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /adminUsers/{adminEmail} {
+      // Only check own email doc or let admins read
+      allow get: if isVerifiedUser() && isValidEmailId(adminEmail) && (
+        (request.auth.token.email is string && request.auth.token.email.lower() == adminEmail) ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
+      // Only primary admin can add/remove secondary admin Google accounts
+      allow create: if isPrimaryAdmin() &&
+        isValidEmailId(adminEmail) &&
+        isValidAdminUser(incoming(), adminEmail) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPrimaryAdmin() && isValidEmailId(adminEmail);
+    }
+
+    match /siteSettings/{settingId} {
+      // Recruitment link visible to registered applicants & admins; Judge Access code strictly Admin-only!
+      allow get: if (
+        settingId == 'recruitment' && (
+          isAdmin() ||
+          (isVerifiedUser() && exists(/databases/$(database)/documents/auditionApplications/$(request.auth.uid)))
+        )
+      ) || (settingId == 'judgeAccess' && isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        incoming().updatedAt == request.time && (
+          (settingId == 'recruitment' && isValidRecruitmentSettings(incoming(), settingId)) ||
+          (settingId == 'judgeAccess' && isValidJudgeAccessSettings(incoming(), settingId))
+        );
+      allow update: if isAdmin() &&
+        incoming().updatedAt == request.time && (
+          (
+            settingId == 'recruitment' &&
+            isValidRecruitmentSettings(incoming(), settingId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'baseGroupUrl', 'staffGroupUrl', 'groupLabel', 'groupNote', 'updatedBy', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'judgeAccess' &&
+            isValidJudgeAccessSettings(incoming(), settingId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isEnabled', 'judgeCode', 'note', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /auditionSamples/{sampleId} {
+      // Zero PII stored here. Public visitors view non-archived showcase samples; owners, admins, and active judges (Trainees only) read accordingly.
+      allow get: if isValidId(sampleId) && (
+        resource == null ||
+        (existing().visibility == 'public-showcase' && existing().reviewStatus != 'archived') ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin() ||
+        (isActiveJudge() && existing().pathway == 'trainee')
+      );
+
+      allow list: if (existing().visibility == 'public-showcase' && existing().reviewStatus != 'archived') ||
+        (isSignedIn() && existing().ownerId == request.auth.uid) ||
+        isAdmin() ||
+        (isActiveJudge() && existing().pathway == 'trainee');
+
+      allow create: if isVerifiedUser() &&
+        isValidId(sampleId) &&
+        isValidAuditionSample(incoming(), sampleId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().reviewStatus == 'pending' &&
+        incoming().adminNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(sampleId) &&
+        isValidAuditionSample(incoming(), sampleId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reviewStatus', 'adminNote', 'visibility', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().reviewStatus == existing().reviewStatus &&
+            incoming().adminNote == existing().adminNote &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'pathway', 'category', 'uploaderName', 'attachedCallName',
+              'title', 'specialtyTag', 'toolsUsed', 'description',
+              'mediaKind', 'mediaUrl', 'mimeType', 'externalUrl',
+              'visibility', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(sampleId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /auditionSampleBlobs/{blobId} {
+      allow get: if isSignedIn() && isValidId(blobId) && (
+        resource == null || existing().ownerId == request.auth.uid || isAdmin() || isActiveJudge()
+      );
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin() || isActiveJudge()
+      );
+      allow create: if isVerifiedUser() &&
+        isValidId(blobId) &&
+        isValidAuditionSampleBlob(incoming(), blobId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() &&
+        isValidId(blobId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() && isValidId(blobId) && isValidId(chunkId) && (
+          resource == null || existing().ownerId == request.auth.uid || isAdmin() || isActiveJudge()
+        );
+        allow list: if isSignedIn() && isValidId(blobId) && (
+          existing().ownerId == request.auth.uid || isAdmin() || isActiveJudge()
+        );
+        allow create: if isVerifiedUser() &&
+          isValidId(blobId) &&
+          isValidId(chunkId) &&
+          isValidAuditionSampleBlobChunk(incoming()) &&
+          incoming().ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser() &&
+          isValidId(blobId) &&
+          isValidId(chunkId) &&
+          (existing().ownerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /judgeSessions/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId || isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidJudgeSession(incoming(), userId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().isActive == true &&
+        exists(/databases/$(database)/documents/siteSettings/judgeAccess) &&
+        get(/databases/$(database)/documents/siteSettings/judgeAccess).data.isEnabled == true &&
+        incoming().submittedCode == get(/databases/$(database)/documents/siteSettings/judgeAccess).data.judgeCode &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidJudgeSession(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'judgeName', 'submittedCode', 'isActive', 'updatedAt'
+            ]) &&
+            (
+              incoming().isActive == false ||
+              (
+                exists(/databases/$(database)/documents/siteSettings/judgeAccess) &&
+                get(/databases/$(database)/documents/siteSettings/judgeAccess).data.isEnabled == true &&
+                incoming().submittedCode == get(/databases/$(database)/documents/siteSettings/judgeAccess).data.judgeCode
+              )
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (
+        request.auth.uid == userId || isAdmin()
+      );
+    }
+
+    match /judgeEvaluations/{evalId} {
+      allow get: if isValidId(evalId) && (isAdmin() || isActiveJudge());
+      allow list: if isAdmin() || isActiveJudge();
+      allow create: if isActiveJudge() &&
+        isValidId(evalId) &&
+        isValidJudgeEvaluation(incoming(), evalId) &&
+        incoming().judgeUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isActiveJudge() &&
+        isValidId(evalId) &&
+        existing().judgeUid == request.auth.uid &&
+        isValidJudgeEvaluation(incoming(), evalId) &&
+        incoming().applicantOwnerId == existing().applicantOwnerId &&
+        incoming().judgeUid == existing().judgeUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'applicantName', 'applicantDivision', 'judgeName',
+          'techniqueScore', 'rhythmPitchScore', 'expressionScore',
+          'averageScore', 'recommendation', 'feedbackNote', 'updatedAt'
+        ]);
+      allow delete: if isValidId(evalId) && (
+        (isActiveJudge() && existing().judgeUid == request.auth.uid) || isAdmin()
+      );
+    }
+  }
+}
